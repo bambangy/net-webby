@@ -1,0 +1,14 @@
+@model Webby.Modules.Cms.Domain.Entities.Post
+
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<article>
+    <h1>@Model.Title</h1>
+    @if (Model.PublishedTime is { } published)
+    {
+        <p><em>@published.ToString("yyyy-MM-dd")</em></p>
+    }
+    <div>@Html.Raw(Model.Content)</div>
+</article>

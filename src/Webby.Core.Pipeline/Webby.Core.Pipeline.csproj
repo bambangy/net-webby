@@ -6,4 +6,18 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Module bootstrap for the Webby modular-monolith framework: AddModules/UseModules, config-backed ISettingsAccessor.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Webby.Core.Shared\Webby.Core.Shared.csproj" />
+    <ProjectReference Include="..\Webby.Core.Contract\Webby.Core.Contract.csproj" />
+  </ItemGroup>
+
 </Project>

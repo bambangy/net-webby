@@ -1,0 +1,23 @@
+<Project>
+
+  <!--
+    Shared build/package metadata for every project under src/.
+    Packable is OFF by default — only the Webby.Core.* framework projects opt back in
+    (see their own csproj), since those are the reusable half of this solution's two outputs:
+      1. Runnable apps   — Webby.Presentation.Web / Webby.Presentation.Migrator (run via sln/csproj)
+      2. Reusable library — Webby.Core.* packages (dotnet pack), for building other modular-monolith
+                             SaaS MVC apps on the same framework
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <Version>0.1.0</Version>
+    <Authors>Webby</Authors>
+    <Company>Webby</Company>
+    <Product>Webby</Product>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/bambangy/net-webby</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>webby;modular-monolith;mvc;saas;aspnetcore</PackageTags>
+  </PropertyGroup>
+
+</Project>

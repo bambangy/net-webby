@@ -1,0 +1,31 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.23">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.23" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="9.0.23" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\Security\Webby.Modules.Security.Infrastructure\Webby.Modules.Security.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Cms\Webby.Modules.Cms.Infrastructure\Webby.Modules.Cms.Infrastructure.csproj" />
+    <ProjectReference Include="..\Webby.Core.Data\Webby.Core.Data.csproj" />
+    <ProjectReference Include="..\Webby.Core.Adapter\Webby.Core.Adapter.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('appsettings.Development.json')" />
+  </ItemGroup>
+
+</Project>

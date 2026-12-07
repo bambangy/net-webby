@@ -1,0 +1,45 @@
+@model Webby.Core.Shared.PagedResult<Webby.Modules.Cms.Domain.Entities.Post>
+
+@{
+    ViewData["Title"] = "Posts";
+}
+
+<h1>Posts</h1>
+
+@if (Model.Items.Count == 0)
+{
+    <p>No posts published yet.</p>
+}
+else
+{
+    <ul>
+        @foreach (var post in Model.Items)
+        {
+            <li>
+                <a asp-action="Details" asp-route-slug="@post.Slug">@post.Title</a>
+                @if (post.PublishedTime is { } published)
+                {
+                    <span> — @published.ToString("yyyy-MM-dd")</span>
+                }
+            </li>
+        }
+    </ul>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav>
+            @for (var i = 1; i <= Model.TotalPages; i++)
+            {
+                @if (i == Model.Page)
+                {
+                    <strong>@i</strong>
+                }
+                else
+                {
+                    <a asp-action="Index" asp-route-page="@i">@i</a>
+                }
+                <text> </text>
+            }
+        </nav>
+    }
+}

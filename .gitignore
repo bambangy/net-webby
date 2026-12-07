@@ -377,6 +377,7 @@ FodyWeavers.xsd
 
 # .NET user secrets (never commit secrets)
 secrets.json
+src/Webby.Presentation.Migrator/appsettings.Development.json
 
 # Docker
 **/docker-compose.override.yml

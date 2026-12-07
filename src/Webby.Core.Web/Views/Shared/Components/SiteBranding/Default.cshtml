@@ -1,0 +1,11 @@
+@model Webby.Core.Web.ViewComponents.SiteBrandingViewModel
+
+<nav class="lk-bar lk-bar--sticky lk-bar--raised">
+    <div class="lk-bar__start">
+        <span class="lk-bar__title">@Model.Title</span>
+        @if (!string.IsNullOrWhiteSpace(Model.Tagline))
+        {
+            <span class="webby-site-tagline">@Model.Tagline</span>
+        }
+    </div>
+</nav>

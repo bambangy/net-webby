@@ -1,0 +1,242 @@
+@{
+    ViewData["Title"] = "Webby — Modular-Monolith Starter Kit for .NET";
+}
+
+<section class="lk-hero lk-section--primary">
+    <span class="lk-badge lk-badge--secondary">.NET 10 &middot; Modular Monolith &middot; LookUI</span>
+    <h1 class="lk-hero__title">A structural model for modern modular-monolith apps.</h1>
+    <p class="lk-hero__subtitle">
+        Webby is a .NET starter kit, not a CMS: one deployable app, independent feature modules
+        that physically cannot reach into each other — the compiler enforces it, not a style
+        guide — styled by default with <a href="https://bambangy.github.io/LookUI/docs/">LookUI</a>.
+        The Cms module you're looking at right now is just the reference example proving the
+        pattern.
+    </p>
+    <div class="lk-hero__actions">
+        <a class="lk-btn lk-btn--secondary" href="#getting-started">Get started</a>
+        <a class="lk-btn lk-btn--outline" href="#architecture">See the architecture</a>
+    </div>
+</section>
+
+<section class="lk-section" id="why">
+    <div class="lk-container">
+        <h2 class="text-3xl">Why Webby</h2>
+        <div class="lk-grid lk-grid--cols-1 lk-grid--cols-md-2 lk-grid--cols-lg-3">
+            <div class="lk-card">
+                <div class="lk-card__body">
+                    <h3 class="lk-card__title">True module isolation</h3>
+                    <p>Every feature module splits into Domain / Shared / Infrastructure / Web projects
+                       that can never reference a sibling module — enforced at the project-reference
+                       level. Cross-module needs go through shared contracts, not shortcuts.</p>
+                </div>
+            </div>
+            <div class="lk-card">
+                <div class="lk-card__body">
+                    <h3 class="lk-card__title">One database, cleanly partitioned</h3>
+                    <p>Every module shares a single connection, isolated by schema on PostgreSQL / SQL
+                       Server and by table prefix on MySQL / MariaDB. No per-module database sprawl to
+                       operate.</p>
+                </div>
+            </div>
+            <div class="lk-card">
+                <div class="lk-card__body">
+                    <h3 class="lk-card__title">Four database providers, one codebase</h3>
+                    <p>MySQL, MariaDB, PostgreSQL and SQL Server are all first-class, switchable with a
+                       single config value.</p>
+                </div>
+            </div>
+            <div class="lk-card">
+                <div class="lk-card__body">
+                    <h3 class="lk-card__title">Auth without the black box</h3>
+                    <p>The Security module hand-rolls session auth on top of ASP.NET Core's own cookie
+                       middleware and PBKDF2 password hashing — no framework magic to reverse-engineer
+                       when something goes wrong.</p>
+                </div>
+            </div>
+            <div class="lk-card">
+                <div class="lk-card__body">
+                    <h3 class="lk-card__title">LookUI as the default design system</h3>
+                    <p>Themeable views built on LookUI's <code>lk-*</code> components and
+                       <code>--lk-*</code> tokens, with folder-based overrides — no Bootstrap defaults,
+                       no hardcoded styling.</p>
+                </div>
+            </div>
+            <div class="lk-card">
+                <div class="lk-card__body">
+                    <h3 class="lk-card__title">Compile-time composition</h3>
+                    <p>The app's module list is a literal line of code in <code>Program.cs</code>. What's
+                       running is always exactly what you can see in source control.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="lk-section lk-section--surface" id="architecture">
+    <div class="lk-container">
+        <h2 class="text-3xl">Architecture</h2>
+        <div class="lk-prose">
+            <p>
+                Modules talk to each other only through interfaces defined in
+                <code>Webby.Core.Contract</code> — the owning module implements and registers one, the
+                consumer injects it. There is no event bus, no reflection-based discovery: the whole
+                system is explicit, typed and traceable.
+            </p>
+        </div>
+
+        <div class="lk-card" style="margin-top: var(--lk-space-6);">
+            <div class="lk-card__body" style="text-align: center;">
+                <h3 class="lk-card__title">Webby.Presentation.Web</h3>
+                <p>composition root — wires modules together in Program.cs</p>
+            </div>
+        </div>
+
+        <div class="lk-grid lk-grid--cols-1 lk-grid--cols-md-3" style="margin-top: var(--lk-space-4);">
+            <div class="lk-card">
+                <div class="lk-card__body" style="text-align: center;">
+                    <h3 class="lk-card__title">Webby.Core.*</h3>
+                    <p>shared framework</p>
+                </div>
+            </div>
+            <div class="lk-card">
+                <div class="lk-card__body" style="text-align: center;">
+                    <h3 class="lk-card__title">Modules.Security.Web</h3>
+                    <p>MVC area, IModule</p>
+                </div>
+            </div>
+            <div class="lk-card" data-disabled>
+                <div class="lk-card__body" style="text-align: center;">
+                    <h3 class="lk-card__title">Modules.Cms / Membership</h3>
+                    <p>in progress</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="lk-grid lk-grid--cols-1 lk-grid--cols-md-3" style="margin-top: var(--lk-space-4);">
+            <div class="lk-card"><div class="lk-card__body" style="text-align: center;">Domain</div></div>
+            <div class="lk-card"><div class="lk-card__body" style="text-align: center;">Shared</div></div>
+            <div class="lk-card"><div class="lk-card__body" style="text-align: center;">Infrastructure</div></div>
+        </div>
+    </div>
+</section>
+
+<section class="lk-section" id="layout">
+    <div class="lk-container">
+        <h2 class="text-3xl">Solution layout</h2>
+        <div class="lk-grid lk-grid--cols-1 lk-grid--cols-md-2">
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Core.Shared</h3>
+                <p>Zero-dependency primitives: SmartEnum&lt;T&gt;, ErrorCode, ResultStatus, Guard, PagedResult&lt;T&gt;</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Core.Contract</h3>
+                <p>Interfaces only — IModule, ICurrentUserService, IAuthService, ISettingsAccessor, IThemeService</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Core.Data</h3>
+                <p>Provider-agnostic EF base, generic repository/UoW, schema-vs-prefix table isolation</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Core.Adapter</h3>
+                <p>The only project that touches a concrete EF provider package</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Core.Pipeline</h3>
+                <p>Module bootstrap (AddModules / UseModules), config-backed settings accessor</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Core.Theme</h3>
+                <p>Folder-based theme switching and view-location override</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Core.Web</h3>
+                <p>Shared MVC / static-asset Razor Class Library — module registration, branding, design-system assets</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Modules.Security.*</h3>
+                <p>Fully custom authentication module — PBKDF2 hashing, cookie sessions, Login/Logout</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Presentation.Web</h3>
+                <p>The actual running application — composes modules, nothing module-specific lives here</p>
+            </div></div>
+            <div class="lk-card"><div class="lk-card__body">
+                <h3 class="lk-card__title">Webby.Presentation.Migrator</h3>
+                <p>Centralized EF migration runner across every module's DbContext</p>
+            </div></div>
+        </div>
+    </div>
+</section>
+
+<section class="lk-section lk-section--surface" id="getting-started">
+    <div class="lk-container">
+        <h2 class="text-3xl">Getting started</h2>
+        <div class="lk-prose">
+            <p>
+                Prerequisites: <strong>.NET 10 SDK</strong>, and a running MySQL, MariaDB, PostgreSQL or
+                SQL Server instance — there's no zero-config / SQLite dev mode.
+            </p>
+        </div>
+        <div class="lk-card">
+            <div class="lk-card__body">
+<pre><code># 1. Clone and restore
+git clone &lt;this-repo&gt;
+cd net-webby
+
+# 2. Point at your database (appsettings.Development.json or user-secrets)
+#    { "Database": { "Provider": "PostgreSql", "ConnectionString": "..." } }
+
+# 3. Apply migrations for every module
+dotnet run --project src/Webby.Presentation.Migrator
+
+# 4. Run the app
+dotnet run --project src/Webby.Presentation.Web</code></pre>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="lk-section" id="databases">
+    <div class="lk-container">
+        <h2 class="text-3xl">Database support</h2>
+        <div class="lk-grid lk-grid--cols-2 lk-grid--cols-md-4">
+            <div class="lk-stat">
+                <div class="lk-stat__value"><span class="lk-badge lk-badge--primary">Schema-isolated</span></div>
+                <div class="lk-stat__label">PostgreSQL</div>
+            </div>
+            <div class="lk-stat">
+                <div class="lk-stat__value"><span class="lk-badge lk-badge--primary">Schema-isolated</span></div>
+                <div class="lk-stat__label">SQL Server</div>
+            </div>
+            <div class="lk-stat">
+                <div class="lk-stat__value"><span class="lk-badge">Table-prefixed</span></div>
+                <div class="lk-stat__label">MySQL</div>
+            </div>
+            <div class="lk-stat">
+                <div class="lk-stat__value"><span class="lk-badge">Table-prefixed</span></div>
+                <div class="lk-stat__label">MariaDB</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="lk-section lk-section--surface" id="roadmap">
+    <div class="lk-container">
+        <h2 class="text-3xl">Roadmap</h2>
+        <div class="lk-flex" style="flex-direction: column; gap: var(--lk-space-3); max-width: 540px; margin: 0 auto;">
+            <div><span class="lk-badge lk-badge--primary">Done</span> Core framework layer (Webby.Core.*)</div>
+            <div><span class="lk-badge lk-badge--primary">Done</span> Security module — custom auth (login/logout)</div>
+            <div><span class="lk-badge lk-badge--primary">Done</span> Configurable default route</div>
+            <div><span class="lk-badge lk-badge--primary">Done</span> LookUI wired in by default as the UI/JS framework</div>
+            <div><span class="lk-badge">Planned</span> Cms module — posts, pages, categories, tags</div>
+            <div><span class="lk-badge">Planned</span> Membership module — user profiles, ranking/gamification</div>
+            <div><span class="lk-badge">Planned</span> Seeding mechanism (default admin, demo content)</div>
+        </div>
+    </div>
+</section>
+
+@section Footer {
+    <footer class="lk-page__footer">
+        <p>Webby is actively evolving — see <code>AGENTS.md</code> for the full architectural rulebook.</p>
+    </footer>
+}

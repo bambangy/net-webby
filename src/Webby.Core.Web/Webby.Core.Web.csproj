@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Shared MVC/static-asset Razor Class Library for the Webby modular-monolith framework: module registration helpers (AddWebbyWebModules/UseWebbyWebModules), site branding ViewComponent, base controller.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Webby.Core.Shared\Webby.Core.Shared.csproj" />
+    <ProjectReference Include="..\Webby.Core.Contract\Webby.Core.Contract.csproj" />
+    <ProjectReference Include="..\Webby.Core.Pipeline\Webby.Core.Pipeline.csproj" />
+  </ItemGroup>
+
+</Project>

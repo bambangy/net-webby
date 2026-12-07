@@ -12,4 +12,13 @@
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.24.2-preview.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Webby.Core.Data\Webby.Core.Data.csproj" />
+    <ProjectReference Include="..\Webby.Core.Theme\Webby.Core.Theme.csproj" />
+    <ProjectReference Include="..\Webby.Core.Web\Webby.Core.Web.csproj" />
+    <ProjectReference Include="..\Webby.Core.Contract\Webby.Core.Contract.csproj" />
+    <ProjectReference Include="..\Modules\Security\Webby.Modules.Security.Web\Webby.Modules.Security.Web.csproj" />
+    <ProjectReference Include="..\Modules\Cms\Webby.Modules.Cms.Web\Webby.Modules.Cms.Web.csproj" />
+  </ItemGroup>
+
 </Project>

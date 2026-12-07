@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Zero-dependency primitives for the Webby modular-monolith framework: SmartEnum&lt;T&gt;, ErrorCode, IResultStatus/ResultStatus, Guard, PagedResult&lt;T&gt;.</Description>
+  </PropertyGroup>
+
 </Project>

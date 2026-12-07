@@ -1,0 +1,11 @@
+/* Placeholder for the Tailwind build output. Served at /_content/Webby.Core.Web/css/app.css */
+
+/* The site header is built entirely from LookUI's own lk-bar/lk-bar__* classes (see
+   Components/SiteBranding/Default.cshtml) — the only piece LookUI has no class for is the
+   tagline next to the brand title, styled here against its --lk-* tokens so it still re-skins
+   with whichever LookUI theme is active. */
+.webby-site-tagline {
+    margin-left: var(--lk-space-3);
+    font-size: .9rem;
+    color: var(--lk-text-muted);
+}

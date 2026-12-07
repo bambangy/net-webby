@@ -1,0 +1,10 @@
+@model Webby.Modules.Cms.Domain.Entities.Page
+
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<article>
+    <h1>@Model.Title</h1>
+    <div>@Html.Raw(Model.Content)</div>
+</article>

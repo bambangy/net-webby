@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Webby.Modules.Cms.Shared\Webby.Modules.Cms.Shared.csproj" />
+    <ProjectReference Include="..\..\..\Webby.Core.Shared\Webby.Core.Shared.csproj" />
+    <ProjectReference Include="..\..\..\Webby.Core.Data\Webby.Core.Data.csproj" />
+  </ItemGroup>
+
+</Project>

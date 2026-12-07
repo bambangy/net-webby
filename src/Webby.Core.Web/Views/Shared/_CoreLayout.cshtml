@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - Webby</title>
+    <link rel="icon" href="~/_content/Webby.Core.Web/favicon.ico" />
+    <!-- Webby's default UI kit: LookUI (https://bambangy.github.io/LookUI/docs/) -->
+    <link rel="stylesheet" href="https://unpkg.com/@@lookui/core@@0.5.0/dist/look.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/@@lookui/core@@0.5.0/dist/lookui-theme-stark.min.css" />
+    <link rel="stylesheet" href="~/_content/Webby.Core.Web/css/app.css" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="lk-page">
+    <header class="lk-page__header">
+        @await Component.InvokeAsync("SiteBranding")
+    </header>
+    <main class="lk-page__body">
+        @RenderBody()
+    </main>
+    @await RenderSectionAsync("Footer", required: false)
+    <script src="https://unpkg.com/@@lookui/core@@0.5.0/dist/look.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
