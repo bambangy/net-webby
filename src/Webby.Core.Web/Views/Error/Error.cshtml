@@ -1,12 +1,26 @@
-@model Webby.Core.Web.Models.ErrorViewModel
+﻿@model Webby.Core.Web.Models.ErrorViewModel
 @{
     ViewData["Title"] = Model.Title;
+    Layout = "/Views/Shared/_CoreEmptyLayout.cshtml";
 }
 
-<h1>@Model.StatusCode &mdash; @Model.Title</h1>
-<p>@Model.Message</p>
+<section class="lk-hero lk-section">
+    <div class="lk-container" style="max-width: 36rem; text-align: center;">
+        <div class="lk-card">
+            <div class="lk-card__body">
+                <span class="lk-hero__title">@Model.StatusCode</span>
+                <h1 class="lk-card__title text-3xl" style="margin-top: var(--lk-space-4);">@Model.Title</h1>
+                <p>@Model.Message</p>
 
-@if (Model.ShowRequestId)
-{
-    <p><strong>Request ID:</strong> <code>@Model.RequestId</code></p>
-}
+                @if (Model.ShowRequestId)
+                {
+                    <p class="lk-prose"><strong>Request ID:</strong> <code>@Model.RequestId</code></p>
+                }
+
+                <div class="lk-hero__actions" style="margin-top: var(--lk-space-4);">
+                    <a class="lk-btn lk-btn--primary" href="~/">Back to home</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

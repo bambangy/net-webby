@@ -29,18 +29,24 @@ namespace Webby.Modules.Cms.Infrastructure.Repositories
                 .Where(p => p.Status == ContentStatus.Published)
                 .OrderByDescending(p => p.PublishedTime);
 
-            var totalCount = await query.CountAsync(ct);
+            // No COUNT(*): fetch one row past the page instead, so a next-page check doesn't
+            // force a full scan of every published post.
             var items = await query
                 .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+                .Take(pageSize + 1)
                 .ToListAsync(ct);
+
+            var hasNext = items.Count > pageSize;
+            if (hasNext)
+            {
+                items.RemoveAt(items.Count - 1);
+            }
 
             return new PagedResult<Post>
             {
                 Items = items,
-                Page = page,
-                PageSize = pageSize,
-                TotalCount = totalCount,
+                HasNext = hasNext,
+                HasPrevious = page > 1,
             };
         }
 

@@ -17,7 +17,9 @@ namespace Webby.Modules.Cms.Web.Controllers
 
         public async Task<IActionResult> Index(int page = 1, CancellationToken ct = default)
         {
-            var result = await _posts.ListPublishedAsync(page < 1 ? 1 : page, PageSize, ct);
+            page = page < 1 ? 1 : page;
+            var result = await _posts.ListPublishedAsync(page, PageSize, ct);
+            ViewData["CurrentPage"] = page;
             return View(result);
         }
 

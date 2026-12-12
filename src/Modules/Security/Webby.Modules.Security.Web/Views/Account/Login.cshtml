@@ -1,25 +1,57 @@
-@model LoginViewModel
+﻿@model LoginViewModel
 @{
     ViewData["Title"] = "Log in";
+    Layout = "/Views/Shared/_CoreEmptyLayout.cshtml";
 }
 
-<h1>Log in</h1>
+<div class="lk-center" style="min-height: 100vh; padding: var(--lk-space-4);">
+    <div class="lk-card" style="width: 100%; max-width: 24rem;">
+        <div class="lk-card__header">
+            <div>
+                <div class="lk-card__title">Log in</div>
+                <div class="lk-card__subtitle">Sign in to your Webby account</div>
+            </div>
+        </div>
+        <div class="lk-card__body">
+            <form asp-area="Security" asp-controller="Account" asp-action="Login" method="post" id="loginForm"
+                  class="lk-flex lk-flex--col lk-flex--gap-md">
+                <input type="hidden" asp-for="ReturnUrl" />
 
-<form asp-area="Security" asp-controller="Account" asp-action="Login" method="post">
-    <input type="hidden" asp-for="ReturnUrl" />
-    <div asp-validation-summary="All" class="webby-validation-summary"></div>
+                <div class="lk-field">
+                    <label asp-for="UserName" class="lk-label"></label>
+                    <input asp-for="UserName" class="lk-input" autocomplete="username" />
+                </div>
 
-    <div class="webby-form-group">
-        <label asp-for="UserName"></label>
-        <input asp-for="UserName" />
-        <span asp-validation-for="UserName"></span>
+                <div class="lk-field" style="position: relative;">
+                    <label asp-for="Password" class="lk-label"></label>
+                    <input asp-for="Password" class="lk-input" autocomplete="current-password" style="padding-right: 3.5rem;" />
+                </div>
+
+                <button type="submit" class="lk-btn lk-btn--primary lk-btn--full-width">Log in</button>
+            </form>
+        </div>
     </div>
+</div>
 
-    <div class="webby-form-group">
-        <label asp-for="Password"></label>
-        <input asp-for="Password" />
-        <span asp-validation-for="Password"></span>
-    </div>
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Progressive enhancement: the server-rendered inputs already carry id/name/required
+            // via tag helpers; lkTextbox enhances them in place rather than replacing the nodes,
+            // which is what lets the reveal toggle below keep working on the same element.
+            Look.lkTextbox('#UserName', {
+                name: 'UserName',
+                rules: ['required'],
+                validate: true,
+            });
 
-    <button type="submit">Log in</button>
-</form>
+            Look.lkTextbox('#Password', {
+                name: 'Password',
+                rules: ['required'],
+                validate: true,
+                type: 'password',
+                reveal: true
+            });
+        });
+    </script>
+}

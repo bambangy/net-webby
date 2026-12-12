@@ -25,20 +25,17 @@ else
         }
     </ul>
 
-    @if (Model.TotalPages > 1)
+    @if (Model.HasPrevious || Model.HasNext)
     {
         <nav>
-            @for (var i = 1; i <= Model.TotalPages; i++)
+            @if (Model.HasPrevious)
             {
-                @if (i == Model.Page)
-                {
-                    <strong>@i</strong>
-                }
-                else
-                {
-                    <a asp-action="Index" asp-route-page="@i">@i</a>
-                }
-                <text> </text>
+                <a asp-action="Index" asp-route-page="@((int)ViewData["CurrentPage"]! - 1)">&laquo; Previous</a>
+            }
+            <text> </text>
+            @if (Model.HasNext)
+            {
+                <a asp-action="Index" asp-route-page="@((int)ViewData["CurrentPage"]! + 1)">Next &raquo;</a>
             }
         </nav>
     }

@@ -13,7 +13,10 @@ namespace Webby.Core.Data.Entities
         {
             builder.Property(e => e.CreatedTime).IsRequired();
             builder.Property(e => e.CreatedBy).HasMaxLength(256).IsRequired();
-            builder.Property(e => e.LastUpdateTime);
+            // Concurrency token: SaveChanges compares the value this row was loaded with against
+            // what is currently in the database and throws DbUpdateConcurrencyException on a
+            // mismatch, so two writers can't silently clobber each other's update.
+            builder.Property(e => e.LastUpdateTime).IsConcurrencyToken();
             builder.Property(e => e.LastUpdatedBy).HasMaxLength(256);
 
             builder.Property(e => e.DeletedTime);
