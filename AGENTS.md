@@ -27,6 +27,10 @@ matches what you're doing:
 | Redirect on an exception, add MVC response helpers, or wire general/fallback routing | "Core.Web's MVC toolkit" |
 | Detect/route by mobile, desktop, Android, iOS etc. | "Client platform detection" |
 | Add business logic a controller calls (commands/queries/handlers) | "CQRS: commands, queries, handlers, dispatcher" |
+| Add validation for a command/query | "CQRS" — a `FluentValidation` `AbstractValidator<T>` in `.Application`, nothing else to wire up |
+| Notify another module without referencing it directly | "CQRS" — `IDomainEvent`/`IEventPublisher` |
+| Rely on created/updated timestamps or soft-delete an entity | "Audit stamping, soft delete, and the clock abstraction" |
+| Add a `/health` check for a module's dependency | "Health checks" |
 | Switch or add a database provider | "Database providers" |
 | Build/run/add a migration | "Build / run / migrate" |
 | Know what's deliberately unfinished (so you don't "fix" it by accident) | "Current scope /
@@ -134,16 +138,32 @@ src/
 │   ├── Webby.Core.Shared/       # Zero-dependency primitives: SmartEnum<T>, ErrorCode,
 │   │                             # IErrorState/ErrorState, IResultStatus/ResultStatus, Guard, PagedResult<T>
 │   ├── Webby.Core.Contract/     # Interfaces/DTOs only — IModule, ICurrentUserService, IAuthService,
-│   │                             # ISettingsAccessor, IThemeService. No implementation code lives here, ever.
-│   ├── Webby.Core.Data/         # Provider-agnostic EF abstractions: WebbyDbContextBase,
-│   │                             # ModelBuilderExtensions.ApplyModuleSchema, IRepository/EfRepository,
-│   │                             # IUnitOfWork/EfUnitOfWork, DatabaseProvider enum + DatabaseProviderOptions
+│   │                             # ISettingsAccessor, IThemeService, IClientPlatformAccessor,
+│   │                             # IDateTimeProvider, ICorrelationIdAccessor, IDomainEvent/
+│   │                             # IDomainEventHandler/IEventPublisher. No implementation code lives here, ever.
+│   ├── Webby.Core.Data/         # Provider-agnostic EF abstractions: WebbyDbContextBase (audit
+│   │                             # stamping + soft-delete-on-delete + a global soft-delete query
+│   │                             # filter — see "Audit stamping, soft delete, and the clock
+│   │                             # abstraction"), ModelBuilderExtensions (ApplyModuleSchema,
+│   │                             # ApplySoftDeleteQueryFilters), IRepository/EfRepository,
+│   │                             # IUnitOfWork/EfUnitOfWork, DatabaseProvider enum +
+│   │                             # DatabaseProviderOptions, Entities/ (IEntity/Entity, IdField +
+│   │                             # Hashids codec, IAuditableEntity/AuditableEntity,
+│   │                             # ISoftDeleteEntity), PagedRequest/PagedQueryableExtensions,
+│   │                             # SystemDateTimeProvider + AddWebbyClock(),
+│   │                             # HealthChecks/ (WebbyDbContextHealthCheck<T> + AddWebbyDbContextCheck<T>())
 │   ├── Webby.Core.Adapter/      # THE ONLY project referencing Pomelo/Npgsql/SqlServer packages.
 │   │                             # One extension method: DbContextOptionsBuilder.UseWebbyProvider(...)
-│   ├── Webby.Core.Pipeline/     # Module bootstrap (AddModules/UseModules), ConfigurationSettingsAccessor
+│   ├── Webby.Core.Pipeline/     # Module bootstrap (AddModules/UseModules), ConfigurationSettingsAccessor,
+│   │                             # Cqrs/ (ICommand/IQuery/ICommandHandler/IQueryHandler, Dispatcher —
+│   │                             # now also runs FluentValidation IValidator<T> before a handler and
+│   │                             # logs dispatch via ILogger<Dispatcher> — and AddWebbyCqrs, which also
+│   │                             # scans for IDomainEventHandler<T> and IValidator<T>), Events/EventPublisher
 │   ├── Webby.Core.Theme/        # Theme switching: ThemeService, ThemeViewLocationExpander, AddCoreTheme()
 │   └── Webby.Core.Web/          # Razor Class Library: SiteBrandingViewComponent, WebbyBaseController,
 │                                 # AddWebbyWebModules/UseWebbyWebModules (wraps Core.Pipeline for web hosts),
+│                                 # Diagnostics/ (CorrelationIdMiddleware, HttpCorrelationIdAccessor,
+│                                 # AddWebbyCorrelation/UseWebbyCorrelationId), Routing/MapWebbyHealthChecks,
 │                                 # _CoreLayout.cshtml (loads LookUI by CDN), wwwroot/css/app.css (the only
 │                                 # hand-written CSS — everything else comes from LookUI's own stylesheet)
 ├── Modules/
@@ -155,13 +175,18 @@ src/
 │   │   └── Webby.Modules.Security.Web/              # MVC Area "Security": Controllers/Views/Models at the
 │   │   │                                            # project root (flattened, no Areas/Security/ nesting) —
 │   │   │                                            # AccountController (Login/Logout), SecurityModule : IModule
+│   │   │                                            # (predates `.Application` — see "Current scope")
 │   ├── Cms/
+│   │   ├── Webby.Modules.Cms.Domain/          # Category/Post/Page entities, I{Category,Post,Page}Repository
+│   │   ├── Webby.Modules.Cms.Shared/          # CmsConstants
+│   │   ├── Webby.Modules.Cms.Infrastructure/  # CmsDbContext, repositories
 │   │   └── Webby.Modules.Cms.Web/   # MVC Area "Cms": Controllers/Views at the project root (flattened) —
-│   │                                 # HomeController.Index only — intentionally just the .Web project so
-│   │                                 # far (no Domain/Shared/Infrastructure). CmsModule : IModule has an
-│   │                                 # empty RegisterServices (nothing to register yet) and maps the
-│   │                                 # "Cms/{controller}/{action}/{id?}" area route; registered in
-│   │                                 # Program.cs's AddWebbyWebModules(...) alongside SecurityModule.
+│   │                                 # Home/Posts/Pages controllers. CmsModule : IModule registers the
+│   │                                 # DbContext + repositories + a DB health check and maps the area
+│   │                                 # routes; registered in Program.cs's AddWebbyWebModules(...)
+│   │                                 # alongside SecurityModule. Still no `.Application` project (see
+│   │                                 # "Current scope") — controllers call repositories directly, not
+│   │                                 # through IDispatcher yet.
 │   └── Membership/  # placeholder — no projects yet
 ├── Webby.Presentation.Web/        # Composition root: Program.cs wires modules/theme/settings together
 └── Webby.Presentation.Migrator/   # Console app; centralized EF migration runner across all modules'
@@ -281,19 +306,102 @@ calls `.Infrastructure` directly — it builds a command/query object and hands 
 - `AddWebbyCqrs(this IServiceCollection, params Assembly[] assemblies)` — called from a module's own
   `IModule.RegisterServices` (see "Adding a new module" step 3) with that module's `.Application`
   assembly. Scans it for concrete classes closing `ICommandHandler<>`/`ICommandHandler<,>`/
-  `IQueryHandler<,>` and registers each as its closed interface, scoped — no per-handler
-  `services.AddScoped<...>()` line needed — and also registers `IDispatcher` itself, scoped (it
-  captures the request-scoped `IServiceProvider`; registering it singleton would make it a captive
-  dependency the first time it resolves a scoped handler). This scans one already-known module's
-  own assembly for handlers, which is different from, and doesn't violate, rule #3's ban on
-  reflection to *discover modules*.
+  `IQueryHandler<,>`/`IDomainEventHandler<>`/FluentValidation's `IValidator<>` and registers each as
+  its closed interface, scoped — no per-handler `services.AddScoped<...>()` line needed — and also
+  registers `IDispatcher` and `IEventPublisher`, both scoped (they capture the request-scoped
+  `IServiceProvider`; registering either singleton would make it a captive dependency the first
+  time it resolves a scoped handler). This scans one already-known module's own assembly for
+  handlers, which is different from, and doesn't violate, rule #3's ban on reflection to *discover
+  modules*.
+- **Validation**: `Dispatcher` resolves `FluentValidation.IValidator<TRequest>` for the
+  command/query's concrete runtime type (if a module registered one via `AddWebbyCqrs` scanning —
+  a plain `public sealed class FooCommandValidator : AbstractValidator<FooCommand> { ... }` in
+  `.Application` is enough, nothing else to wire up) and runs it **before** the handler. On failure
+  it returns an `IResultStatus`/`IResultStatus<TResult>` whose `Errors` holds one
+  `ErrorState.Make(ErrorCode.ValidationFailed, ...)` per FluentValidation failure — the handler
+  never runs, and never has to re-check what the validator already covers.
+- **Domain/integration events**: `Webby.Core.Contract.Events.IDomainEvent` is a marker a module's
+  `.Application` (or `.Shared`, if another module needs the type to subscribe) defines records
+  against, e.g. `public sealed record UserRegisteredEvent(Guid UserId) : IDomainEvent;`. A command
+  handler that needs to notify another module without referencing it directly (rule #2) takes a
+  constructor dependency on `IEventPublisher` and calls
+  `await eventPublisher.PublishAsync(new UserRegisteredEvent(user.Id), ct);` after its own work is
+  done. Any module's `IDomainEventHandler<UserRegisteredEvent>` registered via `AddWebbyCqrs`
+  (even several, across different modules) gets invoked in turn by
+  `Webby.Core.Pipeline.Events.EventPublisher`. This is for fire-and-forget side effects, not a
+  request/response — an event handler returns `Task`, not `IResultStatus`.
+- `Dispatcher` logs every dispatch (and a validation failure) via `ILogger<Dispatcher>` — combined
+  with `Webby.Core.Web.Diagnostics.CorrelationIdMiddleware` (see "Structured logging and
+  correlation" below), every log line for a request carries the same `CorrelationId` scope value.
 
 Flow end to end: `Controller(IDispatcher dispatcher)` → `await dispatcher.Send(new
-DoSomethingCommand(...))` → `Dispatcher` resolves `ICommandHandler<DoSomethingCommand>` from
-`.Application` → handler runs, built from `.Infrastructure`/`Webby.Core.Contract` dependencies,
-returns `IResultStatus` → controller maps that to a response, typically via
-`WebbyBaseController`'s `AddModelErrors`/`JsonSuccess`/`JsonFailure` (see "Core.Web's MVC toolkit"
-above).
+DoSomethingCommand(...))` → `Dispatcher` validates it (if a validator is registered), then resolves
+`ICommandHandler<DoSomethingCommand>` from `.Application` → handler runs, built from
+`.Infrastructure`/`Webby.Core.Contract` dependencies, optionally publishes a domain event, returns
+`IResultStatus` → controller maps that to a response, typically via `WebbyBaseController`'s
+`AddModelErrors`/`JsonSuccess`/`JsonFailure` (see "Core.Web's MVC toolkit" above).
+
+## Audit stamping, soft delete, and the clock abstraction (Core.Data)
+
+`WebbyDbContextBase` does this automatically for every entity implementing
+`Webby.Core.Data.Entities.IAuditableEntity`/`ISoftDeleteEntity` (which `AuditableEntity`, the base
+class every module entity so far derives from, implements both of) — a module never stamps these
+columns or filters soft-deleted rows by hand:
+
+- On `SaveChanges`/`SaveChangesAsync`, an **added** entity gets `CreatedTime`/`CreatedBy` set; a
+  **modified** entity gets `LastUpdateTime`/`LastUpdatedBy` set (`LastUpdateTime` is also mapped as
+  an EF concurrency token — see `AuditableEntityConfigurationExtensions` — so a stale update throws
+  `DbUpdateConcurrencyException` instead of silently clobbering a newer write).
+- A **deleted** `ISoftDeleteEntity` is turned into an **update** instead: `DeletedTime`/`DeletedBy`
+  are set and the row is kept, never actually removed by `SaveChanges`.
+- `ModelBuilderExtensions.ApplySoftDeleteQueryFilters` (called from `OnModelCreating`) adds a global
+  EF query filter excluding `DeletedTime != null` rows for every `ISoftDeleteEntity`, so a module's
+  normal queries never see a soft-deleted row without asking — use `IgnoreQueryFilters()` on the
+  rare query that needs to see them too (e.g. an admin "restore" screen).
+- The "who" comes from `Webby.Core.Contract.Security.ICurrentUserService` (falls back to `"System"`
+  for `CreatedBy` — required/non-null — or `null` for `LastUpdatedBy`/`DeletedBy` when there's no
+  authenticated user, e.g. a background job); the "when" comes from
+  `Webby.Core.Contract.IDateTimeProvider` (default implementation `Webby.Core.Data.SystemDateTimeProvider`,
+  registered via `services.AddWebbyClock()` — call it once from the composition root, alongside
+  `AddCoreSettings`/`AddCoreTheme`). Neither is required: `WebbyDbContextBase`'s single-argument
+  constructor (used by the Migrator, which constructs module `DbContext`s directly, outside DI)
+  falls back to no current user and a fresh `SystemDateTimeProvider`.
+- **A module's own `DbContext` must expose a second constructor** taking
+  `(DbContextOptions<TContext> options, ICurrentUserService currentUserService, IDateTimeProvider dateTimeProvider)`
+  alongside the plain `DbContextOptions<TContext>`-only one, both delegating to the matching
+  `WebbyDbContextBase` constructor — see `SecurityDbContext`/`CmsDbContext` for the pattern.
+  `AddDbContext<TContext>` picks the richer constructor automatically via `ActivatorUtilities` when
+  running under DI (Presentation.Web); the Migrator's direct `new TContext(options)` still uses the
+  simple one. Skipping the second constructor silently disables audit stamping for that module —
+  it isn't a compile error.
+- Need "now" somewhere that isn't a `DbContext` (an expiry check, a scheduled-task window, ...)?
+  Take a constructor dependency on `Webby.Core.Contract.IDateTimeProvider` instead of calling
+  `DateTime.UtcNow` directly, for the same testability reason `WebbyDbContextBase` does.
+
+## Structured logging and correlation (Core.Web)
+
+`Webby.Core.Web.Diagnostics.CorrelationIdMiddleware` reads `X-Correlation-Id` off the request (or
+generates one), stores it on `HttpContext.Items`, echoes it back on the response, and wraps the
+rest of the pipeline in an `ILogger` scope (`{ CorrelationId }`) so every log line written while
+handling that request — including `Dispatcher`'s own dispatch/validation-failure logs — carries it.
+Registered by `AddWebbyWebModules` (`AddWebbyCorrelation`, scoped `ICorrelationIdAccessor` —
+`Webby.Core.Contract.Diagnostics.ICorrelationIdAccessor`, same shape as `ICurrentUserService`/
+`IClientPlatformAccessor` — for a module/controller that wants the current id directly); wired into
+the pipeline via `app.UseWebbyCorrelationId()` in `Program.cs`, placed early (before `UseRouting()`)
+so even a request that never reaches a controller is still correlated. This is log correlation
+only — no Serilog/OpenTelemetry/distributed-tracing exporter is wired up yet.
+
+## Health checks (Core.Data + Core.Web)
+
+A module adds a DB connectivity check for its own `DbContext` from `IModule.RegisterServices`:
+`services.AddHealthChecks().AddWebbyDbContextCheck<SecurityDbContext>("security-db");` (see
+`SecurityModule`/`CmsModule`). `Webby.Core.Data.HealthChecks.WebbyDbContextHealthCheck<TContext>`
+just calls `Database.CanConnectAsync()` — provider-agnostic, like the rest of Core.Data. Every
+module's checks are aggregated at one endpoint, mapped by `Webby.Core.Web.Routing`'s
+`MapWebbyHealthChecks()` (`app.MapWebbyHealthChecks();` in `Program.cs`, default pattern `/health`).
+Add a module-specific check (e.g. an external API dependency) the same way: resolve
+`IHealthChecksBuilder` via `services.AddHealthChecks()` (safe to call more than once — checks
+accumulate) and call `.AddCheck<T>(...)` on it.
 
 ## Static assets and layout are centralized in Core.Web
 
@@ -565,15 +673,19 @@ to drive routing/UI decisions without an external dependency:
   ASP.NET Core cookie authentication middleware for session) but predates the `.Application`/CQRS
   layer — `AccountController` still calls `IAuthService` directly. Not yet retrofitted to
   `ICommandHandler`/`IDispatcher`; do that only if/when asked, not as a drive-by cleanup.
-- The **Cms** module exists only as `Webby.Modules.Cms.Web` (a bare Home/Index page to anchor the
-  configurable default route) — no `Domain`/`Shared`/`Infrastructure`/`Application`, no `IModule`
-  yet, no posts/pages/categories/tags. When real Cms logic is built, follow "Adding a new module"
-  above to fill in the other four projects.
+- The **Cms** module has `Domain`/`Shared`/`Infrastructure`/`Web` (entities, repositories, DbContext,
+  Home/Posts/Pages controllers, `CmsModule : IModule`) but still no `.Application` project —
+  `Webby.Modules.Cms.Web`'s controllers call its repositories directly, not through
+  `IDispatcher`/`ICommandHandler`. When real Cms business logic (not just CRUD-through-repository)
+  is needed, follow "Adding a new module" to fill in that one remaining project.
 - Membership is an empty placeholder solution folder.
 - Security covers Login/Logout only — no registration flow, no password reset, no roles/
   authorization policies, no 2FA/lockout.
 - No seeding mechanism (no default admin user). You must insert a `SecurityUser` row manually
   (with a hash/salt produced by `Pbkdf2PasswordHasher`) to test the login flow.
+- No test project exists anywhere in the solution yet (`Webby.Core.*` or any module) — `SmartEnum`,
+  `ClientPlatformParser`, `Dispatcher`'s validation/dispatch, `ApplyModuleSchema`/
+  `ApplySoftDeleteQueryFilters` etc. are all exercised only by running the app, not by CI.
 - LookUI is loaded from a pinned CDN URL (`unpkg.com/@lookui/core@<version>`) in
   `_CoreLayout.cshtml`, not vendored into the repo — there is no npm/build step for it yet. If this
   ever needs to work offline or be version-pinned via lockfile instead of a literal URL, that's the

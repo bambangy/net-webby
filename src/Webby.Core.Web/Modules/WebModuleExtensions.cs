@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Webby.Core.Contract.Modules;
 using Webby.Core.Pipeline;
+using Webby.Core.Web.Diagnostics;
 using Webby.Core.Web.Filters;
 using Webby.Core.Web.Platform;
 
@@ -49,6 +50,7 @@ namespace Webby.Core.Web.Modules
             });
             services.AddModules(configuration, modules); // delegates to Core.Pipeline
             services.AddWebbyClientPlatform(configurePlatformRouting);
+            services.AddWebbyCorrelation();
 
             if (configureExceptionHandling is not null)
             {

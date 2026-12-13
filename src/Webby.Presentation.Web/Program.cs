@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Options;
+using Webby.Core.Data;
 using Webby.Core.Data.Entities;
 using Webby.Core.Theme;
 using Webby.Core.Pipeline.Settings;
+using Webby.Core.Web.Diagnostics;
 using Webby.Core.Web.Modules;
 using Webby.Core.Web.Platform;
 using Webby.Core.Web.Routing;
@@ -20,6 +22,7 @@ namespace Webby.Presentation.Web
             builder.Services.AddCoreSettings(builder.Configuration);
             builder.Services.AddCoreTheme();
             builder.Services.AddIdField();
+            builder.Services.AddWebbyClock();
             builder.Services.AddWebbyWebModules(builder.Configuration, new SecurityModule(), new CmsModule());
 
             builder.Services.Configure<DefaultRouteOptions>(builder.Configuration.GetSection("DefaultRoute"));
@@ -47,6 +50,11 @@ namespace Webby.Presentation.Web
 
             app.UseHttpsRedirection();
 
+            // Correlates every log line for a request and echoes X-Correlation-Id back on the
+            // response — placed early so even a request that 404s before reaching a controller
+            // is still correlated.
+            app.UseWebbyCorrelationId();
+
             // No-op until a rule is added (e.g. via AddWebbyWebModules's configurePlatformRouting
             // callback) — redirects to a platform-specific route tree, e.g. o.When(p => p.IsMobile, "/mobile").
             app.UseWebbyClientPlatformRouting();
@@ -61,6 +69,7 @@ namespace Webby.Presentation.Web
             app.UseWebbyWebModules(); // maps each module's area routes
             app.MapWebbyDefaultRoute(defaultRoute).WithStaticAssets();
             app.MapWebbyFallback(); // catch-all for anything no module route or the default route matched
+            app.MapWebbyHealthChecks(); // aggregate /health across every module's own DB check
 
             app.Run();
         }

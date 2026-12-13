@@ -8,13 +8,16 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>Provider-agnostic EF Core abstractions for the Webby modular-monolith framework: WebbyDbContextBase, single-shared-database schema/prefix table isolation, generic repository/unit-of-work.</Description>
+    <Description>Provider-agnostic EF Core abstractions for the Webby modular-monolith framework: WebbyDbContextBase (audit stamping, soft-delete), single-shared-database schema/prefix table isolation, generic repository/unit-of-work, DbContext health checks.</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.23" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.23" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.23" />
     <PackageReference Include="Hashids.net" Version="1.7.0" />
   </ItemGroup>
 

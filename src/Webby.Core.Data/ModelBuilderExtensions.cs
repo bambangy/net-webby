@@ -1,4 +1,6 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Webby.Core.Data.Entities;
 
 namespace Webby.Core.Data
 {
@@ -33,6 +35,34 @@ namespace Webby.Core.Data
             }
 
             return modelBuilder;
+        }
+
+        private static readonly MethodInfo ApplySoftDeleteFilterMethod =
+            typeof(ModelBuilderExtensions).GetMethod(nameof(ApplySoftDeleteFilter), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        /// <summary>
+        /// Every entity implementing <see cref="ISoftDeleteEntity"/> gets a global query filter
+        /// excluding rows with <c>DeletedTime</c> set, so a module's normal queries never need to
+        /// repeat <c>Where(e =&gt; e.DeletedTime == null)</c> by hand. Use
+        /// <c>IgnoreQueryFilters()</c> on a query that needs to see soft-deleted rows.
+        /// </summary>
+        public static ModelBuilder ApplySoftDeleteQueryFilters(this ModelBuilder modelBuilder)
+        {
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                if (typeof(ISoftDeleteEntity).IsAssignableFrom(entityType.ClrType))
+                {
+                    ApplySoftDeleteFilterMethod.MakeGenericMethod(entityType.ClrType).Invoke(null, new object[] { modelBuilder });
+                }
+            }
+
+            return modelBuilder;
+        }
+
+        private static void ApplySoftDeleteFilter<TEntity>(ModelBuilder modelBuilder)
+            where TEntity : class, ISoftDeleteEntity
+        {
+            modelBuilder.Entity<TEntity>().HasQueryFilter(e => e.DeletedTime == null);
         }
     }
 }

@@ -8,6 +8,7 @@ using Webby.Core.Adapter;
 using Webby.Core.Contract.Modules;
 using Webby.Core.Contract.Security;
 using Webby.Core.Data;
+using Webby.Core.Data.HealthChecks;
 using Webby.Modules.Security.Domain.Repositories;
 using Webby.Modules.Security.Infrastructure.Data;
 using Webby.Modules.Security.Infrastructure.Repositories;
@@ -30,6 +31,7 @@ namespace Webby.Modules.Security.Web
 
             services.AddDbContext<SecurityDbContext>(options =>
                 options.UseWebbyProvider(dbOptions, migrationsAssembly: "Webby.Modules.Security.Infrastructure"));
+            services.AddHealthChecks().AddWebbyDbContextCheck<SecurityDbContext>("security-db");
 
             services.AddHttpContextAccessor();
             services.AddScoped<ISecurityUserRepository, SecurityUserRepository>();

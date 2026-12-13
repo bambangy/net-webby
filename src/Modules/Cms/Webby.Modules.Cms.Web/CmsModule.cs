@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Webby.Core.Adapter;
 using Webby.Core.Contract.Modules;
 using Webby.Core.Data;
+using Webby.Core.Data.HealthChecks;
 using Webby.Modules.Cms.Domain.Repositories;
 using Webby.Modules.Cms.Infrastructure.Data;
 using Webby.Modules.Cms.Infrastructure.Repositories;
@@ -26,6 +27,7 @@ namespace Webby.Modules.Cms.Web
 
             services.AddDbContext<CmsDbContext>(options =>
                 options.UseWebbyProvider(dbOptions, migrationsAssembly: "Webby.Modules.Cms.Infrastructure"));
+            services.AddHealthChecks().AddWebbyDbContextCheck<CmsDbContext>("cms-db");
 
             services.AddScoped<ICategoryRepository, CategoryRepository>();
             services.AddScoped<IPostRepository, PostRepository>();
