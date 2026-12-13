@@ -8,7 +8,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>Shared contracts for the Webby modular-monolith framework: IModule, ICurrentUserService, IAuthService, ISettingsAccessor, IThemeService. Interfaces/DTOs only — no implementation.</Description>
+    <Description>Shared contracts for the Webby modular-monolith framework: IModule, ICurrentUserService, IAuthService, ISettingsAccessor, IThemeService, IClientPlatformAccessor. Interfaces/DTOs only — no implementation.</Description>
   </PropertyGroup>
 
   <ItemGroup>

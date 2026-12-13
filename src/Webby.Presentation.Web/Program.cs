@@ -3,9 +3,10 @@ using Webby.Core.Data.Entities;
 using Webby.Core.Theme;
 using Webby.Core.Pipeline.Settings;
 using Webby.Core.Web.Modules;
+using Webby.Core.Web.Platform;
+using Webby.Core.Web.Routing;
 using Webby.Modules.Cms.Web;
 using Webby.Modules.Security.Web;
-using Webby.Presentation.Web.Options;
 
 namespace Webby.Presentation.Web
 {
@@ -45,6 +46,11 @@ namespace Webby.Presentation.Web
             app.UseStatusCodePagesWithReExecute("/error/{0}");
 
             app.UseHttpsRedirection();
+
+            // No-op until a rule is added (e.g. via AddWebbyWebModules's configurePlatformRouting
+            // callback) — redirects to a platform-specific route tree, e.g. o.When(p => p.IsMobile, "/mobile").
+            app.UseWebbyClientPlatformRouting();
+
             app.UseRouting();
 
             app.UseAuthentication();
@@ -53,11 +59,8 @@ namespace Webby.Presentation.Web
             app.MapStaticAssets();
 
             app.UseWebbyWebModules(); // maps each module's area routes
-            app.MapControllerRoute(
-                name: "default",
-                pattern: $"{{controller={defaultRoute.Controller}}}/{{action={defaultRoute.Action}}}/{{id?}}",
-                defaults: string.IsNullOrWhiteSpace(defaultRoute.Area) ? null : new { area = defaultRoute.Area })
-                .WithStaticAssets();
+            app.MapWebbyDefaultRoute(defaultRoute).WithStaticAssets();
+            app.MapWebbyFallback(); // catch-all for anything no module route or the default route matched
 
             app.Run();
         }

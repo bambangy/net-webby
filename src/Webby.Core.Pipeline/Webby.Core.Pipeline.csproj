@@ -8,7 +8,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>Module bootstrap for the Webby modular-monolith framework: AddModules/UseModules, config-backed ISettingsAccessor.</Description>
+    <Description>Module bootstrap for the Webby modular-monolith framework: AddModules/UseModules, config-backed ISettingsAccessor, and a homegrown CQRS mechanism (ICommandHandler/IQueryHandler/IDispatcher, AddWebbyCqrs assembly-scanning registration).</Description>
   </PropertyGroup>
 
   <ItemGroup>

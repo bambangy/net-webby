@@ -4,12 +4,18 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Webby.Core.Contract.Modules;
 using Webby.Core.Pipeline;
+using Webby.Core.Web.Filters;
+using Webby.Core.Web.Platform;
 
 namespace Webby.Core.Web.Modules
 {
     /// <summary>
     /// Web-hosting-specific wrapper around Core.Pipeline's generic module bootstrap, so
     /// Presentation.Web registers/maps every Webby.Modules.*.Web module through one pair of calls.
+    /// Also registers the cross-module toolkit every module's controllers get for free: the
+    /// generic <see cref="WebbyExceptionFilter"/>, platform detection
+    /// (<see cref="Contract.Platform.IClientPlatformAccessor"/>), and the flattened area
+    /// view-location format.
     /// </summary>
     public static class WebModuleExtensions
     {
@@ -17,9 +23,37 @@ namespace Webby.Core.Web.Modules
             this IServiceCollection services,
             IConfiguration configuration,
             params IModule[] modules)
+            => services.AddWebbyWebModules(configuration, (IEnumerable<IModule>)modules);
+
+        /// <summary>
+        /// Same as the <c>params IModule[]</c> overload, but also lets the composition root add its
+        /// own exception-type-to-redirect mappings on top of <see cref="WebbyExceptionFilterOptions"/>'s
+        /// defaults (e.g. <c>o =&gt; o.Redirect&lt;MyModuleException&gt;("/error/403")</c>), and/or its
+        /// own platform-based redirect rules on <see cref="WebbyPlatformRoutingOptions"/> (e.g.
+        /// <c>p =&gt; p.When(x =&gt; x.IsMobile, "/mobile")</c>). Platform detection itself
+        /// (<see cref="Contract.Platform.IClientPlatformAccessor"/>) is always registered — passing
+        /// <c>configurePlatformRouting</c> only adds redirect rules on top of it, and
+        /// <see cref="WebbyClientPlatformRoutingMiddleware"/> still needs
+        /// <c>app.UseWebbyClientPlatformRouting()</c> in Program.cs to actually run.
+        /// </summary>
+        public static IServiceCollection AddWebbyWebModules(
+            this IServiceCollection services,
+            IConfiguration configuration,
+            IEnumerable<IModule> modules,
+            Action<WebbyExceptionFilterOptions>? configureExceptionHandling = null,
+            Action<WebbyPlatformRoutingOptions>? configurePlatformRouting = null)
         {
-            services.AddControllersWithViews(); // auto-discovers [Area] controllers/views from each module's RCL
+            services.AddControllersWithViews(options =>
+            {
+                options.Filters.Add<WebbyExceptionFilter>(); // module-independent exception -> redirect/JSON handling for every controller action
+            });
             services.AddModules(configuration, modules); // delegates to Core.Pipeline
+            services.AddWebbyClientPlatform(configurePlatformRouting);
+
+            if (configureExceptionHandling is not null)
+            {
+                services.Configure(configureExceptionHandling);
+            }
 
             // Each module's .Web project IS exactly one area — there's no need for its own
             // Controllers/Views to additionally nest under Areas/{AreaName}/ on disk. Flatten the

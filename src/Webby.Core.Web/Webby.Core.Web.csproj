@@ -9,7 +9,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>Shared MVC/static-asset Razor Class Library for the Webby modular-monolith framework: module registration helpers (AddWebbyWebModules/UseWebbyWebModules), site branding ViewComponent, base controller.</Description>
+    <Description>Shared MVC/static-asset Razor Class Library for the Webby modular-monolith framework: module registration helpers (AddWebbyWebModules/UseWebbyWebModules), a global exception-redirect filter, default/fallback routing extensions, client-platform detection and platform-based redirect middleware, site branding ViewComponent, base controller.</Description>
   </PropertyGroup>
 
   <ItemGroup>

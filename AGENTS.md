@@ -24,6 +24,9 @@ matches what you're doing:
   exist at https://bambangy.github.io/LookUI/docs/templates/ before inventing a class name** |
 | Add a static asset (CSS/JS/image) | "Static assets and layout are centralized in Core.Web" |
 | Change what `/` resolves to | "The default route is configurable" |
+| Redirect on an exception, add MVC response helpers, or wire general/fallback routing | "Core.Web's MVC toolkit" |
+| Detect/route by mobile, desktop, Android, iOS etc. | "Client platform detection" |
+| Add business logic a controller calls (commands/queries/handlers) | "CQRS: commands, queries, handlers, dispatcher" |
 | Switch or add a database provider | "Database providers" |
 | Build/run/add a migration | "Build / run / migrate" |
 | Know what's deliberately unfinished (so you don't "fix" it by accident) | "Current scope /
@@ -31,8 +34,13 @@ matches what you're doing:
 
 ## Glossary
 
-- **Module** — a self-contained feature (e.g. `Security`, `Cms`). Always exactly four projects:
-  `.Domain` / `.Shared` / `.Infrastructure` / `.Web`. Never references another module.
+- **Module** — a self-contained feature (e.g. `Security`, `Cms`). Standard shape is five projects:
+  `.Domain` / `.Shared` / `.Infrastructure` / `.Application` / `.Web`. Never references another module.
+- **`.Application`** — a module's CQRS layer: command/query handlers (`ICommandHandler<>`,
+  `IQueryHandler<,>` from `Webby.Core.Pipeline.Cqrs`) that orchestrate `.Infrastructure` and
+  `Webby.Core.Contract` services. A module's `.Web` controller calls `IDispatcher.Send(...)`
+  instead of taking a handler dependency directly. See "CQRS: commands, queries, handlers,
+  dispatcher" below.
 - **Core** (`Webby.Core.*`) — the reusable, packable framework layer. Modules and Presentation
   depend on Core; Core never depends on a module.
 - **Presentation** (`Webby.Presentation.Web` / `.Migrator`) — the composition root. The only place
@@ -95,9 +103,13 @@ making changes here:
    mutually-dependent contracts, which must never happen.
 3. **Module loading is compile-time and explicit.** `Webby.Presentation.Web`'s `Program.cs` holds
    a literal, hardcoded list of `IModule` instances (currently just `new SecurityModule()`). No
-   reflection or assembly scanning is used to discover modules.
-4. **Every module is split into exactly four projects**: `Webby.Modules.{Name}.Domain`, `.Shared`,
-   `.Infrastructure`, `.Web`. See "Adding a new module" below.
+   reflection or assembly scanning is used to discover *modules*. (This is distinct from
+   `AddWebbyCqrs` scanning one already-known module's own `.Application` assembly for its CQRS
+   handlers — see below — which isn't module discovery and doesn't violate this rule.)
+4. **Every module is split into exactly five projects**: `Webby.Modules.{Name}.Domain`, `.Shared`,
+   `.Infrastructure`, `.Application`, `.Web`. See "Adding a new module" below. (`Security` and `Cms`
+   predate the `.Application` layer and don't have one yet — see "Current scope" — add it to either
+   only once it needs real command/query handler logic, not just to match the count.)
 5. **Single shared database, not one database per module.** Every module's `DbContext` connects to
    the same connection string (`Database:ConnectionString` in config). Modules are isolated at the
    table level instead: on PostgreSQL/SQL Server each module's tables live under their own schema
@@ -184,16 +196,27 @@ These already exist and are the canonical primitives — do not invent competing
 
 ## Adding a new module
 
-1. Create four projects under `src/Modules/{Name}/`: `Webby.Modules.{Name}.Domain`, `.Shared`,
-   `.Infrastructure`, `.Web`, matching the Security module's reference pattern:
+1. Create five projects under `src/Modules/{Name}/`: `Webby.Modules.{Name}.Domain`, `.Shared`,
+   `.Infrastructure`, `.Application`, `.Web`, matching the Security module's reference pattern
+   (Security predates `.Application` — see "Current scope" — so use Cms's gap plus this section,
+   not Security's current project list, as the template):
    - `Domain` → `Webby.Core.Shared` (+ the module's own `.Shared` if it needs a `SmartEnum` type
      from it)
    - `Shared` → `Webby.Core.Shared`
    - `Infrastructure` → `Domain`, `Shared`, `Webby.Core.Data`, `Webby.Core.Adapter`,
      `Webby.Core.Contract`, `Webby.Core.Shared`
-   - `Web` → `Domain`, `Infrastructure`, `Shared`, `Webby.Core.Web`, `Webby.Core.Contract`
+   - `Application` → `Domain`, `Infrastructure`, `Shared`, `Webby.Core.Contract`,
+     `Webby.Core.Shared`, `Webby.Core.Pipeline` (for `ICommandHandler<>`/`IQueryHandler<,>` —
+     see "CQRS: commands, queries, handlers, dispatcher" below). Holds Commands/Queries and their
+     handlers; a handler's constructor takes whatever `.Infrastructure` service or
+     `Webby.Core.Contract` interface it needs (e.g. `ISecurityUserRepository`, `ICurrentUserService`)
+     — it does not call another handler directly.
+   - `Web` → `Domain`, `Infrastructure`, `Application`, `Shared`, `Webby.Core.Web`,
+     `Webby.Core.Contract`, `Webby.Core.Pipeline` (for `IDispatcher`)
      (Razor Class Library, `Microsoft.NET.Sdk.Razor` with `AddRazorSupportForMvc=true` and
-     `<FrameworkReference Include="Microsoft.AspNetCore.App" />`, MVC Area named after the module)
+     `<FrameworkReference Include="Microsoft.AspNetCore.App" />`, MVC Area named after the module).
+     A controller takes `IDispatcher` as a constructor dependency and calls
+     `dispatcher.Send(new SomeCommand(...))` — it does not take a handler dependency directly.
 
    **Do not nest `Areas/{ModuleName}/` inside a module's `.Web` project.** Since the project
    already *is* exactly one area, that would just duplicate the module name in the path
@@ -218,7 +241,10 @@ These already exist and are the canonical primitives — do not invent competing
    in their default controller/action) creates a genuine ambiguity for any URL that omits
    segments — e.g. a bare `/Cms` could resolve against *either* module's defaults depending on
    registration order. A literal area prefix makes each module's route pattern shape disjoint
-   from every other module's, so there's nothing to disambiguate.
+   from every other module's, so there's nothing to disambiguate. In that same
+   `RegisterServices`, also call `services.AddWebbyCqrs(typeof(SomeHandlerInApplication).Assembly)`
+   to register the module's `.Application` handlers (see "CQRS" below) — any type works as the
+   assembly marker, it's never actually constructed.
 4. Add `new {Name}Module()` to the hardcoded module list in `Webby.Presentation.Web/Program.cs`'s
    `AddWebbyWebModules(...)` call, and add a project reference from `Webby.Presentation.Web` to
    the new module's `.Web` project.
@@ -227,6 +253,47 @@ These already exist and are the canonical primitives — do not invent competing
 6. Register the new projects in `src/Webby.slnx` under `/Modules/{Name}/`.
 7. If the new module needs something another module owns, define a service interface in
    `Webby.Core.Contract` — never reference the other module directly.
+
+## CQRS: commands, queries, handlers, dispatcher (Core.Pipeline)
+
+The standard shape for a module's business logic: a `.Web` controller never implements logic or
+calls `.Infrastructure` directly — it builds a command/query object and hands it to
+`IDispatcher`, which resolves and invokes the one handler registered for it in the module's own
+`.Application` project. All of it lives in `Webby.Core.Pipeline.Cqrs`:
+
+- `ICommand` / `ICommand<TResult>` / `IQuery<TResult>` — marker interfaces a module's `.Application`
+  project defines concrete records/classes against, e.g.
+  `public sealed record LoginCommand(string UserName, string Password) : ICommand<SecurityUser>;`
+- `ICommandHandler<TCommand>` (→ `Task<IResultStatus>`), `ICommandHandler<TCommand, TResult>` and
+  `IQueryHandler<TQuery, TResult>` (both → `Task<IResultStatus<TResult>>`) — one handler class per
+  command/query, living in `.Application`, constructed from whatever `.Infrastructure` service or
+  `Webby.Core.Contract` interface it needs. Reuses `Webby.Core.Shared`'s existing
+  `IResultStatus`/`IResultStatus<T>` as the return type instead of inventing a separate CQRS result
+  shape — a handler that fails sets `Errors` the same way any other `IResultStatus`-returning
+  service already does in this codebase (or throws a `WebbyException` subtype — see "Core.Web's MVC
+  toolkit" above — for the exception-filter path instead).
+- `IDispatcher` (`Send(ICommand)`, `Send<TResult>(ICommand<TResult>)`, `Send<TResult>(IQuery<TResult>)`)
+  — what a `.Web` controller actually takes a constructor dependency on. Implemented by
+  `Dispatcher`, which resolves the matching `ICommandHandler`/`IQueryHandler` for the given
+  command/query's runtime type off the **current request's** `IServiceProvider` and invokes it via
+  `dynamic` (deliberately not hand-rolled reflection — dispatch isn't a hot path in a modular
+  monolith; revisit with a compiled delegate cache if that changes).
+- `AddWebbyCqrs(this IServiceCollection, params Assembly[] assemblies)` — called from a module's own
+  `IModule.RegisterServices` (see "Adding a new module" step 3) with that module's `.Application`
+  assembly. Scans it for concrete classes closing `ICommandHandler<>`/`ICommandHandler<,>`/
+  `IQueryHandler<,>` and registers each as its closed interface, scoped — no per-handler
+  `services.AddScoped<...>()` line needed — and also registers `IDispatcher` itself, scoped (it
+  captures the request-scoped `IServiceProvider`; registering it singleton would make it a captive
+  dependency the first time it resolves a scoped handler). This scans one already-known module's
+  own assembly for handlers, which is different from, and doesn't violate, rule #3's ban on
+  reflection to *discover modules*.
+
+Flow end to end: `Controller(IDispatcher dispatcher)` → `await dispatcher.Send(new
+DoSomethingCommand(...))` → `Dispatcher` resolves `ICommandHandler<DoSomethingCommand>` from
+`.Application` → handler runs, built from `.Infrastructure`/`Webby.Core.Contract` dependencies,
+returns `IResultStatus` → controller maps that to a response, typically via
+`WebbyBaseController`'s `AddModelErrors`/`JsonSuccess`/`JsonFailure` (see "Core.Web's MVC toolkit"
+above).
 
 ## Static assets and layout are centralized in Core.Web
 
@@ -252,10 +319,10 @@ the collision entirely instead of relying on every module's copy staying byte-fo
 
 ## The default route ("/") is configurable
 
-`Webby.Presentation.Web/Program.cs` binds `DefaultRoute:{Area,Controller,Action}` to a
-strongly-typed `DefaultRouteOptions` (in `Webby.Presentation.Web/Options/`) via the standard
-`IOptions<T>` pattern, and builds the conventional `"default"` route from it instead of
-hardcoding `Home`/`Index`:
+`Webby.Presentation.Web/Program.cs` binds `DefaultRoute:{Area,Controller,Action}` to
+`Webby.Core.Web.Routing.DefaultRouteOptions` via the standard `IOptions<T>` pattern, and maps the
+conventional `"default"` route from it via `Webby.Core.Web.Routing.WebbyRoutingExtensions`'
+`MapWebbyDefaultRoute` instead of hardcoding `Home`/`Index` inline in Program.cs:
 
 ```csharp
 builder.Services.Configure<DefaultRouteOptions>(builder.Configuration.GetSection("DefaultRoute"));
@@ -263,15 +330,15 @@ builder.Services.Configure<DefaultRouteOptions>(builder.Configuration.GetSection
 var app = builder.Build();
 var defaultRoute = app.Services.GetRequiredService<IOptions<DefaultRouteOptions>>().Value;
 
-app.MapControllerRoute(
-    name: "default",
-    pattern: $"{{controller={defaultRoute.Controller}}}/{{action={defaultRoute.Action}}}/{{id?}}",
-    defaults: string.IsNullOrWhiteSpace(defaultRoute.Area) ? null : new { area = defaultRoute.Area });
+app.UseWebbyWebModules();                               // maps each module's area routes first
+app.MapWebbyDefaultRoute(defaultRoute).WithStaticAssets(); // the one conventional "default" route
+app.MapWebbyFallback();                                  // catch-all for anything neither matched
 ```
 
 `DefaultRouteOptions` itself carries the `Controller`/`Action` defaults (`"Home"`/`"Index"`) as
 property initializers, so missing config keys fall back sensibly rather than needing `??` at the
-call site.
+call site. It lives in Core.Web (not Presentation.Web) specifically so another composition root
+built on the framework packages gets the same configurable-default-route behavior for free.
 
 Currently set to `{ "Area": "Cms", "Controller": "Home", "Action": "Index" }` in
 `appsettings.json`, so `/` resolves to the Cms module's Area-scoped `HomeController.Index()`.
@@ -280,6 +347,10 @@ needed, as long as the target module's `.Web` project is referenced by `Presenta
 `[Area]` controller is discoverable) and exposes a matching controller/action. Note: once
 `DefaultRoute:Area` is set, Presentation.Web's own (non-Area) controllers can no longer be reached
 through this route — a non-null `area` default only matches `[Area]`-attributed controllers.
+
+`MapWebbyFallback` (default redirect target `/error/404`) is a belt-and-braces catch-all for a
+request neither a module's area route nor the default route matched; it's a complement to
+`UseStatusCodePagesWithReExecute("/error/{0}")` below, not a replacement for it.
 
 ## Database providers
 
@@ -356,11 +427,15 @@ dotnet run --project src/Webby.Presentation.Migrator -- Security
 ## Generic error handling (Core.Web)
 
 `Webby.Core.Web/Controllers/ErrorController.cs` provides module-independent error pages —
-attribute-routed (`[Route("error")]` + `[HttpGet("unhandled"|"403"|"404")]`), not conventional/area
-routing, specifically so they stay reachable no matter which module's Area the default route
-points at (an area-scoped controller would otherwise be unreachable unless the request's area
-happens to match). All three share one view, `Views/Error/Error.cshtml`, via
-`Webby.Core.Web.Models.ErrorViewModel` (`StatusCode`/`Title`/`Message`/`RequestId`).
+attribute-routed (`[Route("error")]` + `[HttpGet("unhandled"|"400"|"401"|"403"|"404"|"500")]`), not
+conventional/area routing, specifically so they stay reachable no matter which module's Area the
+default route points at (an area-scoped controller would otherwise be unreachable unless the
+request's area happens to match). All actions share one view, `Views/Error/Error.cshtml`, via
+`Webby.Core.Web.Models.ErrorViewModel` (`StatusCode`/`Title`/`Message`/`RequestId`), and each one
+explicitly sets `Response.StatusCode` itself (so a direct hit on e.g. `/error/404` actually returns
+404, not 200 — re-execute below already preserves the original status, but a direct request
+wouldn't otherwise get one). `Unhandled()` answers both `/error/unhandled` (the
+`UseExceptionHandler` target, below) and `/error/500` (a plain re-executed 500).
 
 Wired up in `Webby.Presentation.Web/Program.cs`:
 
@@ -375,20 +450,125 @@ app.UseStatusCodePagesWithReExecute("/error/{0}");
 ```
 
 `UseStatusCodePagesWithReExecute` re-executes the pipeline at `/error/{statusCode}` for any
-response that reaches the end of the pipeline with an error status and no body yet — `/error/404`
-and `/error/403` are wired; other status codes (e.g. 401) will themselves 404 against
-`ErrorController` unless a matching route is added. Extend `ErrorController` the same way
-(`[HttpGet("401")]` etc.) rather than adding a second error controller elsewhere.
+response that reaches the end of the pipeline with an error status and no body yet — `400`/`401`/
+`403`/`404`/`500` are wired; any other status code will itself 404 against `ErrorController` unless
+a matching route is added. Extend `ErrorController` the same way (`[HttpGet("409")]` etc.) rather
+than adding a second error controller elsewhere, and add the matching entry to
+`WebbyExceptionFilterOptions` below if an exception should map to it.
+
+That middleware-level pair only catches what reaches the end of the pipeline with no body yet —
+an exception thrown and left unhandled *inside* a controller action needs its own handling, which
+is what the rest of this section covers.
+
+## Core.Web's MVC toolkit: exception filter, base controller, routing extensions
+
+These three pieces exist so a module's controllers get the same cross-cutting MVC behavior
+without each module writing its own try/catch, JSON envelope shape, or route-mapping boilerplate.
+None of it is required — a module's controllers don't have to derive from
+`WebbyBaseController` or throw `WebbyException` — but it's there so they don't have to reinvent it.
+
+**`Webby.Core.Shared.Exceptions.WebbyException`** (and `BadRequestException` / `UnauthorizedException`
+/ `ForbiddenException` / `NotFoundException` / `InternalServerException` / `ValidationException`) —
+a small exception hierarchy carrying an `ErrorCode` and an optional `FriendlyMessage`, so a module
+can `throw new NotFoundException()` or `throw new NotFoundException("User 42 not found.")` from a
+service/controller instead of inventing its own exception type and status-mapping logic. Every
+subclass's constructor takes an optional `message` (falls back to a sensible default string) and an
+optional `friendlyMessage` — "thrown with a message or without one" both work. Lives in Core.Shared
+(not Core.Web) because it's a value-ish primitive, same as `ErrorCode`/`IErrorState`, not something
+that depends on ASP.NET Core. A module can also throw the base `WebbyException` directly with its
+own `ErrorCode` for a case that doesn't fit one of these five, or derive its own subclass.
+
+**`Webby.Core.Web.Filters.WebbyExceptionFilter`** — an `IExceptionFilter` registered globally on
+`MvcOptions.Filters` by `AddWebbyWebModules`, so every controller action across every module gets
+it automatically; nothing to opt into per-controller. On an unhandled exception it:
+- Does nothing (lets the framework's developer exception page show) when
+  `WebbyExceptionFilterOptions.SuppressInDevelopment` (default `true`) and the host is in
+  Development — don't flip this off globally just to see a stack trace locally; that's what it's for.
+- Otherwise resolves an HTTP status code by walking the exception's type hierarchy against
+  `WebbyExceptionFilterOptions.StatusCodesByExceptionType` (seeded `BadRequestException`→400,
+  `UnauthorizedException`→401, `ForbiddenException`→403, `NotFoundException`→404,
+  `InternalServerException`→500, falling back to `UnhandledStatusCode` = 500 for anything else —
+  including a plain, non-`WebbyException` exception). For a normal page request it sets
+  `context.Result = new StatusCodeResult(statusCode)` — a body-less result, so
+  `app.UseStatusCodePagesWithReExecute("/error/{0}")` (already wired in Program.cs) re-executes the
+  pipeline at `/error/{statusCode}` against `ErrorController`, and the *original* request ends up
+  with that exact status code (400/401/403/404/500/...), not a 302 that would mask it as 200. For a
+  request `Webby.Core.Web.Http.RequestExtensions.IsAjaxOrJsonRequest()` flags as AJAX/JSON, it
+  instead returns a JSON `{ success: false, code, message }` envelope directly, with that same
+  status code set on the response.
+- A module adds its own exception-type mappings via the `IEnumerable<IModule>` overload of
+  `AddWebbyWebModules`: `services.AddWebbyWebModules(config, modules, o =>
+  o.MapStatusCode<MyModuleException>(409))` — and must also add a matching
+  `[HttpGet("409")]` action to `ErrorController` (see "Generic error handling" above), or the
+  re-execute itself 404s. This is the layer to extend, not a second `IExceptionFilter` registered
+  elsewhere — the dictionary lookup already handles "multiple exception types, multiple status
+  codes" without needing a chain of filters.
+- This is a complement to, not a replacement for, `app.UseExceptionHandler("/error/unhandled")` in
+  Program.cs: the filter only sees exceptions raised during MVC action execution; anything outside
+  that (middleware, routing) still falls through to the pipeline-level handler.
+
+**`Webby.Core.Web.Controllers.WebbyBaseController`** — still an *optional* convenience base (a
+module's controller does not have to derive from it), now with wrapper methods for the response
+shapes that come up repeatedly in an MVC action: `RedirectToError(statusCode)`,
+`AddModelErrors(IResultStatus)` (copies `IResultStatus.Errors` into `ModelState`, keyed by each
+error's `ErrorCode.Value`), `JsonSuccess(data, message)` / `JsonFailure(IResultStatus)` (uniform
+JSON envelopes for AJAX-style actions), `FlashSuccess(message)` / `FlashError(message)` (TempData
+under fixed keys `Webby.Flash.Success` / `Webby.Flash.Error`, for a Post-Redirect-Get flash
+message), `CurrentUserId` (shorthand for `CurrentUser.UserId`), and `ClientPlatform` (shorthand for
+`IClientPlatformAccessor.Current` — see "Client platform detection" below). Keep new wrappers here
+generic across modules — anything module-specific belongs in that module's own controller base,
+not here.
+
+**`Webby.Core.Web.Routing.WebbyRoutingExtensions`** — `MapWebbyDefaultRoute` and `MapWebbyFallback`
+(see "The default route is configurable" above), plus `WebModuleExtensions.UseWebbyWebModules` for
+module-area routing. Together these are "general routing" in the sense of: module routes first
+(`UseWebbyWebModules`), then the single conventional default route
+(`MapWebbyDefaultRoute`), then a catch-all fallback (`MapWebbyFallback`) — call them in that order
+in a composition root's `Program.cs` so later, lower-priority routes don't shadow a module's own.
+
+## Client platform detection (mobile / desktop / Android / iOS)
+
+Coarse, User-Agent-based client classification — not a full device-detection service, good enough
+to drive routing/UI decisions without an external dependency:
+
+- `Webby.Core.Shared.Enums.DeviceType` (`Desktop`/`Mobile`/`Tablet`/`Unknown`) and
+  `Webby.Core.Shared.Enums.ClientOperatingSystem` (`Windows`/`MacOs`/`Linux`/`Android`/`Ios`/`Unknown`)
+  — plain enums, not `SmartEnum<T>`: rule #7 is about entity *columns*, and this value is never
+  persisted, so it doesn't apply here.
+- `Webby.Core.Shared.ClientPlatformInfo` — the DTO (`DeviceType`, `OperatingSystem`, `UserAgent`,
+  plus `IsMobile`/`IsTablet`/`IsDesktop`/`IsAndroid`/`IsIos`/etc. convenience booleans) and
+  `Webby.Core.Shared.ClientPlatformParser.Parse(string? userAgent)` — pure string-matching, kept in
+  Core.Shared (zero ASP.NET Core dependency) so the heuristics are unit-testable on their own and
+  reusable anywhere a raw User-Agent shows up, not just the live request.
+- `Webby.Core.Contract.Platform.IClientPlatformAccessor` (`Current` property) — the contract a
+  module's controller/service takes a dependency on, same shape as `ICurrentUserService`.
+  Implemented by `Webby.Core.Web.Platform.HttpClientPlatformAccessor`, which reads
+  `IHttpContextAccessor`'s current request and feeds its User-Agent header to
+  `ClientPlatformParser`. Registered scoped, automatically, by `AddWebbyWebModules` (via
+  `WebbyPlatformExtensions.AddWebbyClientPlatform`) — no per-module wiring needed, unlike
+  `ICurrentUserService` (which the Security module registers itself because it needs claims data).
+- `Webby.Core.Web.Platform.WebbyPlatformRoutingOptions` / `WebbyClientPlatformRoutingMiddleware` —
+  the "navigate route based on platform" half: a rule list (`o.When(p => p.IsMobile, "/mobile")`,
+  evaluated in order, first match wins) that the middleware uses to 302-redirect a request to a
+  different path prefix before routing even runs (an MVC filter can't do this — the target may be
+  a whole separate route tree). Empty by default, so it's a no-op until a rule is added; add rules
+  via `AddWebbyWebModules`'s `configurePlatformRouting` callback, then wire the middleware itself
+  into the pipeline with `app.UseWebbyClientPlatformRouting()` **before** `app.UseRouting()` (see
+  Program.cs) — registering the option alone does nothing without that middleware call. The
+  middleware skips any request whose last path segment contains a `.` (treated as a static asset),
+  so a platform rule doesn't also rewrite `/css/app.css` requests.
 
 ## Current scope / explicitly not built yet
 
 - The **Security** module is fully built out (fully custom auth — no
   `Microsoft.AspNetCore.Identity` — PBKDF2 password hashing via `Rfc2898DeriveBytes.Pbkdf2`,
-  ASP.NET Core cookie authentication middleware for session).
+  ASP.NET Core cookie authentication middleware for session) but predates the `.Application`/CQRS
+  layer — `AccountController` still calls `IAuthService` directly. Not yet retrofitted to
+  `ICommandHandler`/`IDispatcher`; do that only if/when asked, not as a drive-by cleanup.
 - The **Cms** module exists only as `Webby.Modules.Cms.Web` (a bare Home/Index page to anchor the
-  configurable default route) — no `Domain`/`Shared`/`Infrastructure`, no `IModule` yet, no posts/
-  pages/categories/tags. When real Cms logic is built, follow "Adding a new module" above to fill
-  in the other three projects.
+  configurable default route) — no `Domain`/`Shared`/`Infrastructure`/`Application`, no `IModule`
+  yet, no posts/pages/categories/tags. When real Cms logic is built, follow "Adding a new module"
+  above to fill in the other four projects.
 - Membership is an empty placeholder solution folder.
 - Security covers Login/Logout only — no registration flow, no password reset, no roles/
   authorization policies, no 2FA/lockout.

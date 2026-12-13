@@ -7,37 +7,60 @@ namespace Webby.Core.Web.Controllers
 {
     /// <summary>
     /// Generic, module-independent error pages. Attribute-routed (not conventional/area-based) so
-    /// they stay reachable no matter which module's Area owns the default "/" route.
+    /// they stay reachable no matter which module's Area the default route points at. Reached two
+    /// ways: <c>app.UseStatusCodePagesWithReExecute("/error/{0}")</c> re-executing here for any
+    /// response that ends the pipeline with an error status and no body yet (including a bare
+    /// <c>StatusCodeResult</c> returned by <see cref="Filters.WebbyExceptionFilter"/>), or a direct
+    /// request to one of these routes. Each action sets <see cref="HttpResponse.StatusCode"/>
+    /// itself so the response carries the right status in either case — re-execute already
+    /// preserves the original status, but a direct hit wouldn't get one without this.
     /// </summary>
     [Route("error")]
     public class ErrorController : Controller
     {
         [HttpGet("unhandled")]
-        public IActionResult Unhandled() => View("Error", new ErrorViewModel
-        {
-            StatusCode = StatusCodes.Status500InternalServerError,
-            Title = "Something went wrong",
-            Message = "An unexpected error occurred while processing your request.",
-            RequestId = GetRequestId(),
-        });
+        [HttpGet("500")]
+        public IActionResult Unhandled() => Render(
+            StatusCodes.Status500InternalServerError,
+            "Something went wrong",
+            "An unexpected error occurred while processing your request.");
+
+        [HttpGet("400")]
+        public IActionResult BadRequestPage() => Render(
+            StatusCodes.Status400BadRequest,
+            "Bad request",
+            "The request could not be understood or was invalid.");
+
+        [HttpGet("401")]
+        public IActionResult UnauthorizedPage() => Render(
+            StatusCodes.Status401Unauthorized,
+            "Authentication required",
+            "You need to sign in to access this resource.");
 
         [HttpGet("403")]
-        public IActionResult Forbidden() => View("Error", new ErrorViewModel
-        {
-            StatusCode = StatusCodes.Status403Forbidden,
-            Title = "Forbidden",
-            Message = "You don't have permission to access this resource.",
-            RequestId = GetRequestId(),
-        });
+        public IActionResult Forbidden() => Render(
+            StatusCodes.Status403Forbidden,
+            "Forbidden",
+            "You don't have permission to access this resource.");
 
         [HttpGet("404")]
-        public IActionResult PageNotFound() => View("Error", new ErrorViewModel
+        public IActionResult PageNotFound() => Render(
+            StatusCodes.Status404NotFound,
+            "Not found",
+            "The page you're looking for doesn't exist.");
+
+        private IActionResult Render(int statusCode, string title, string message)
         {
-            StatusCode = StatusCodes.Status404NotFound,
-            Title = "Not found",
-            Message = "The page you're looking for doesn't exist.",
-            RequestId = GetRequestId(),
-        });
+            Response.StatusCode = statusCode;
+
+            return View("Error", new ErrorViewModel
+            {
+                StatusCode = statusCode,
+                Title = title,
+                Message = message,
+                RequestId = GetRequestId(),
+            });
+        }
 
         private string GetRequestId() => Activity.Current?.Id ?? HttpContext.TraceIdentifier;
     }
